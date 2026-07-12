@@ -19,6 +19,7 @@ from typing import (
     Callable,
     Any,
     Optional,
+    Iterator,
 )
 
 import aiohttp
@@ -1093,4 +1094,94 @@ async def observe_redis(request: FixtureRequest) -> AsyncIterator[None]:
         t.cancel()
         await t
     else:
+        yield
+
+
+def running_in_ci() -> bool:
+    return os.getenv("CI", "").strip().lower() in {"1", "true", "yes"}
+
+REDIS_PORT = 6379
+
+
+def wait_for_redis(
+    *,
+    host: str,
+    port: int = REDIS_PORT,
+    timeout: float = 3.0,
+) -> None:
+    from redis import Redis
+    from redis.exceptions import RedisError
+
+    client = Redis(
+        host=host,
+        port=port,
+        socket_connect_timeout=0.25,
+        socket_timeout=0.25,
+    )
+
+    deadline = time.monotonic() + timeout
+    last_error: RedisError | None = None
+
+    try:
+        while time.monotonic() < deadline:
+            try:
+                if client.ping():
+                    return
+            except RedisError as exc:
+                last_error = exc
+
+            time.sleep(0.1)
+    finally:
+        client.close()
+
+    pytest.exit(
+        f"Redis did not become available at {host}:{port} "
+        f"within {timeout:.1f} seconds. Last error: {last_error}",
+        returncode=1,
+    )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def verify_ci_redis() -> None:
+    """Abort the complete test run if the CI Redis service is unavailable."""
+    if not running_in_ci():
+        return
+
+    wait_for_redis(
+        host=os.getenv("REDIS_HOST", "redis"),
+        port=int(os.getenv("REDIS_PORT", str(REDIS_PORT))),
+        timeout=3.0,
+    )
+
+
+@pytest.fixture(autouse=True)
+def local_redis() -> Iterator[None]:
+    if running_in_ci():
+        yield
+        return
+
+    from pathlib import Path
+    if "DOCKER_HOST" not in os.environ:
+        runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
+
+        if runtime_dir is not None:
+            podman_socket = Path(runtime_dir) / "podman" / "podman.sock"
+
+            if podman_socket.exists():
+                os.environ["DOCKER_HOST"] = f"unix://{podman_socket}"
+            else:
+                logging.warning("No podman socket, cannot use podman for testcontainers")
+        else:
+            logging.warning("No xdg-runtime-dir, cannot use podman for testcontainers")
+    else:
+        logging.warning("Using default DOCKER_HOST to run testcontainers")
+
+
+    from testcontainers.redis import RedisContainer
+
+    with (
+        RedisContainer("redis:7-alpine")
+        .with_bind_ports(6379, 6379) as _redis
+    ):
+        # RedisContainer waits until Redis is ready before entering the block.
         yield

@@ -110,3 +110,8 @@ extend-exclude = '''
   docs/*
 )
 '''
+
+[dependency-groups]
+test = [
+    "testcontainers[redis]>=4.13.3",
+]
