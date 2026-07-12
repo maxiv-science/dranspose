@@ -59,6 +59,7 @@ elif [[ -n "\$REDUCER_CLASS" ]]; then
     DRANSPOSE_COMMAND="dranspose reducer -c \$REDUCER_CLASS"
   fi
 else
+    DRANSPOSE_COMMAND="dranspose"
 fi
 
 cd /tmp
