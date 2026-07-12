@@ -1100,6 +1100,7 @@ async def observe_redis(request: FixtureRequest) -> AsyncIterator[None]:
 def running_in_ci() -> bool:
     return os.getenv("CI", "").strip().lower() in {"1", "true", "yes"}
 
+
 REDIS_PORT = 6379
 
 
@@ -1161,6 +1162,7 @@ def local_redis() -> Iterator[None]:
         return
 
     from pathlib import Path
+
     if "DOCKER_HOST" not in os.environ:
         runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
 
@@ -1170,18 +1172,16 @@ def local_redis() -> Iterator[None]:
             if podman_socket.exists():
                 os.environ["DOCKER_HOST"] = f"unix://{podman_socket}"
             else:
-                logging.warning("No podman socket, cannot use podman for testcontainers")
+                logging.warning(
+                    "No podman socket, cannot use podman for testcontainers"
+                )
         else:
             logging.warning("No xdg-runtime-dir, cannot use podman for testcontainers")
     else:
         logging.warning("Using default DOCKER_HOST to run testcontainers")
 
-
     from testcontainers.redis import RedisContainer
 
-    with (
-        RedisContainer("redis:7-alpine")
-        .with_bind_ports(6379, 6379) as _redis
-    ):
+    with RedisContainer("redis:7-alpine").with_bind_ports(6379, 6379) as _:
         # RedisContainer waits until Redis is ready before entering the block.
         yield
