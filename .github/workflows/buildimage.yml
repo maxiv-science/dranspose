@@ -21,6 +21,8 @@ jobs:
       #attestations: write
       id-token: write
       #
+    env:
+      REDIS_URL: "redis://localhost:6379/0"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,7 +54,7 @@ jobs:
 
       - name: Test
         run: |
-          docker run --rm --network host --env REDIS_URL="redis://localhost:6379/0" ${{ steps.meta.outputs.tags }} sh -c "python -m pip install '.[tests]' && pytest tests/* --rust --log-cli-level=INFO"
+          docker run --rm --network host --env REDIS_URL="redis://localhost:6379/0" --env CI="1" ${{ steps.meta.outputs.tags }} sh -c "python -m pip install '.[tests]' && pytest tests/* --rust --log-cli-level=INFO"
 
     services:
       # Label used to access the service container
@@ -70,4 +72,3 @@ jobs:
       #    subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME}}
       #    subject-digest: ${{ steps.push.outputs.digest }}
       #    push-to-registry: true
-
