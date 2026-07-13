@@ -19,3 +19,4 @@ test-python311:
 .test-python:
   services:
     - docker.io/library/redis:latest
+      alias: redis
