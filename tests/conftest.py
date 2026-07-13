@@ -53,6 +53,7 @@ import redis.asyncio as redis
 from pytest import Parser
 
 os.environ["BUILD_META_FILE"] = "tests/data/build_git_meta.json"
+REDIS_URL = "redis://localhost:6379/0"
 
 
 def pytest_addoption(parser: Parser) -> None:
@@ -1034,7 +1035,7 @@ def sample_table_to_html(
 
 
 async def sample_redis(filename: str) -> None:
-    redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+    redis_url = os.getenv("REDIS_URL", REDIS_URL)
     r = redis.from_url(redis_url, decode_responses=True, protocol=3)
     r_raw = redis.from_url(redis_url, decode_responses=False, protocol=3)
     table: dict[str, Any] = {}
@@ -1101,21 +1102,16 @@ def running_in_ci() -> bool:
     return os.getenv("CI", "").strip().lower() in {"1", "true", "yes"}
 
 
-REDIS_PORT = 6379
-
-
 def wait_for_redis(
     *,
-    host: str,
-    port: int = REDIS_PORT,
+    url: str,
     timeout: float = 3.0,
 ) -> None:
     from redis import Redis
     from redis.exceptions import RedisError
 
-    client = Redis(
-        host=host,
-        port=port,
+    client = Redis.from_url(
+        url,
         socket_connect_timeout=0.25,
         socket_timeout=0.25,
     )
@@ -1136,7 +1132,7 @@ def wait_for_redis(
         client.close()
 
     pytest.exit(
-        f"Redis did not become available at {host}:{port} "
+        f"Redis did not become available at {url}"
         f"within {timeout:.1f} seconds. Last error: {last_error}",
         returncode=1,
     )
@@ -1149,8 +1145,7 @@ def verify_ci_redis() -> None:
         return
 
     wait_for_redis(
-        host=os.getenv("REDIS_HOST", "redis"),
-        port=int(os.getenv("REDIS_PORT", str(REDIS_PORT))),
+        url=os.getenv("REDIS_URL", REDIS_URL),
         timeout=3.0,
     )
 
